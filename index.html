@@ -1,0 +1,1128 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CookMate AI – Smart Meal Planner</title>
+  <meta name="description" content="AI-powered meal planning with grocery lists, budget tracking, and smart substitutions powered by Google Gemini." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet" />
+  <style>
+    /* ── Design Tokens ── */
+    :root {
+      --bg: #0d1117;
+      --bg2: #161b22;
+      --bg3: #1e2430;
+      --card: #1a2236;
+      --border: rgba(255,255,255,0.08);
+      --accent: #4ade80;
+      --accent2: #fb923c;
+      --accent3: #60a5fa;
+      --text: #e6edf3;
+      --text2: #8b949e;
+      --red: #f87171;
+      --green: #4ade80;
+      --yellow: #fbbf24;
+      --radius: 14px;
+      --radius-sm: 8px;
+      --shadow: 0 8px 32px rgba(0,0,0,0.4);
+      --glass: rgba(255,255,255,0.04);
+    }
+    [data-theme="light"] {
+      --bg: #f0f4f8;
+      --bg2: #ffffff;
+      --bg3: #e8edf2;
+      --card: #ffffff;
+      --border: rgba(0,0,0,0.08);
+      --text: #1a202c;
+      --text2: #4a5568;
+      --glass: rgba(0,0,0,0.02);
+      --shadow: 0 8px 32px rgba(0,0,0,0.12);
+    }
+
+    /* ── Reset & Base ── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.6;
+      transition: background 0.3s, color 0.3s;
+    }
+    button { cursor: pointer; font-family: inherit; border: none; outline: none; }
+    input, textarea, select { font-family: inherit; outline: none; }
+    a { color: var(--accent); text-decoration: none; }
+    .sr-only { position: absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); border:0; }
+
+    /* ── Layout ── */
+    .app { display: flex; flex-direction: column; min-height: 100vh; }
+    .header {
+      position: sticky; top: 0; z-index: 100;
+      background: rgba(13,17,23,0.85);
+      backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--border);
+      padding: 0 24px;
+      height: 64px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    [data-theme="light"] .header { background: rgba(240,244,248,0.9); }
+    .logo { display: flex; align-items: center; gap: 10px; }
+    .logo-icon { font-size: 26px; }
+    .logo-text { font-family: 'Playfair Display', serif; font-size: 20px; font-weight: 700; background: linear-gradient(135deg, var(--accent), var(--accent2)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+    .header-right { display: flex; align-items: center; gap: 10px; }
+
+    .nav-tabs {
+      display: flex; gap: 4px;
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 4px;
+    }
+    .nav-tab {
+      padding: 8px 16px;
+      border-radius: 8px;
+      font-size: 14px; font-weight: 500;
+      background: transparent;
+      color: var(--text2);
+      transition: all 0.2s;
+      white-space: nowrap;
+    }
+    .nav-tab:hover { color: var(--text); background: var(--glass); }
+    .nav-tab.active { background: var(--accent); color: #000; font-weight: 600; }
+
+    .icon-btn {
+      width: 38px; height: 38px;
+      border-radius: 10px;
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      color: var(--text2);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px;
+      transition: all 0.2s;
+    }
+    .icon-btn:hover { color: var(--text); background: var(--bg3); }
+
+    .main { flex: 1; padding: 32px 24px; max-width: 1100px; margin: 0 auto; width: 100%; }
+
+    /* ── Views ── */
+    .view { display: none; }
+    .view.active { display: block; }
+
+    /* ── Cards ── */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      box-shadow: var(--shadow);
+    }
+    .card + .card { margin-top: 20px; }
+
+    /* ── Form ── */
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-bottom: 16px; }
+    .form-group { display: flex; flex-direction: column; gap: 6px; }
+    .form-label { font-size: 13px; font-weight: 600; color: var(--text2); text-transform: uppercase; letter-spacing: 0.05em; }
+    .form-input, .form-select {
+      padding: 11px 14px;
+      background: var(--bg);
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-sm);
+      color: var(--text);
+      font-size: 15px;
+      transition: border 0.2s, box-shadow 0.2s;
+      width: 100%;
+    }
+    .form-input:focus, .form-select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(74,222,128,0.15); }
+    .form-input::placeholder { color: var(--text2); }
+    textarea.form-input { resize: vertical; min-height: 90px; }
+
+    .budget-row { display: flex; gap: 0; }
+    .budget-row .form-select { border-radius: var(--radius-sm) 0 0 var(--radius-sm); width: 110px; flex-shrink: 0; border-right: none; }
+    .budget-row .form-input { border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
+
+    /* ── Buttons ── */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 11px 22px;
+      border-radius: var(--radius-sm);
+      font-size: 15px; font-weight: 600;
+      transition: all 0.2s;
+      cursor: pointer;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), #22c55e);
+      color: #000;
+    }
+    .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(74,222,128,0.3); }
+    .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+    .btn-ghost {
+      background: var(--bg2);
+      border: 1.5px solid var(--border);
+      color: var(--text);
+    }
+    .btn-ghost:hover { background: var(--bg3); }
+    .btn-sm { padding: 7px 14px; font-size: 13px; }
+    .btn-lg { padding: 14px 28px; font-size: 16px; width: 100%; margin-top: 8px; }
+
+    /* ── Hero/Form Section ── */
+    .planner-hero {
+      background: linear-gradient(135deg, rgba(74,222,128,0.06), rgba(251,146,60,0.06));
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 32px;
+      margin-bottom: 24px;
+    }
+    .hero-title { font-family: 'Playfair Display', serif; font-size: 28px; font-weight: 700; margin-bottom: 6px; }
+    .hero-sub { color: var(--text2); font-size: 15px; margin-bottom: 24px; }
+
+    /* ── Diet chips ── */
+    .chip-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+    .chip {
+      padding: 5px 14px;
+      border-radius: 20px;
+      font-size: 13px; font-weight: 500;
+      cursor: pointer;
+      border: 1.5px solid var(--border);
+      background: var(--bg2);
+      color: var(--text2);
+      transition: all 0.15s;
+      user-select: none;
+    }
+    .chip.active { border-color: var(--accent); background: rgba(74,222,128,0.12); color: var(--accent); }
+
+    /* ── Plan Results ── */
+    .day-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 20px; }
+    .day-tab {
+      padding: 8px 18px;
+      border-radius: 30px;
+      font-size: 14px; font-weight: 500;
+      background: var(--bg2);
+      border: 1.5px solid var(--border);
+      color: var(--text2);
+      transition: all 0.2s;
+      cursor: pointer;
+    }
+    .day-tab.active { border-color: var(--accent); background: rgba(74,222,128,0.1); color: var(--accent); font-weight: 600; }
+
+    .meals-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+
+    .meal-card {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .meal-card:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
+    .meal-card-head {
+      padding: 16px 18px 12px;
+      display: flex; align-items: center; gap: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .meal-type-badge {
+      font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em;
+      padding: 3px 9px; border-radius: 4px;
+    }
+    .badge-breakfast { background: rgba(251,146,60,0.15); color: var(--accent2); }
+    .badge-lunch { background: rgba(74,222,128,0.15); color: var(--accent); }
+    .badge-dinner { background: rgba(96,165,250,0.15); color: var(--accent3); }
+    .meal-meta { margin-left: auto; font-size: 12px; color: var(--text2); display: flex; gap: 10px; }
+
+    .meal-card-body { padding: 16px 18px; }
+    .meal-emoji-name { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 8px; }
+    .meal-emoji { font-size: 28px; line-height: 1; }
+    .meal-name { font-size: 16px; font-weight: 700; line-height: 1.3; }
+    .meal-desc { font-size: 13px; color: var(--text2); margin-bottom: 12px; }
+
+    .meal-nutrition { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+    .nutri-pill {
+      font-size: 11px; font-weight: 600; padding: 3px 9px;
+      border-radius: 12px; background: var(--bg3);
+      color: var(--text2);
+    }
+
+    .todos-section { margin-top: 12px; }
+    .todos-title { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text2); margin-bottom: 8px; }
+    .todo-list { list-style: none; display: flex; flex-direction: column; gap: 6px; }
+    .todo-item { display: flex; align-items: flex-start; gap: 10px; }
+    .todo-cb { width: 17px; height: 17px; accent-color: var(--accent); flex-shrink: 0; margin-top: 2px; cursor: pointer; }
+    .todo-text { font-size: 13px; line-height: 1.45; transition: color 0.2s; }
+    .todo-item.done .todo-text { text-decoration: line-through; color: var(--text2); }
+
+    .progress-bar { height: 4px; background: var(--bg3); border-radius: 4px; margin-top: 12px; overflow: hidden; }
+    .progress-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2)); border-radius: 4px; transition: width 0.4s ease; }
+
+    /* ── Grocery ── */
+    .grocery-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; flex-wrap: wrap; gap: 12px; }
+    .grocery-progress { font-size: 13px; color: var(--text2); }
+    .cat-section { margin-bottom: 24px; }
+    .cat-title { font-size: 14px; font-weight: 700; color: var(--text2); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 10px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
+    .grocery-items-list { display: flex; flex-direction: column; gap: 4px; }
+    .grocery-item { display: flex; align-items: center; gap: 12px; padding: 9px 14px; border-radius: var(--radius-sm); background: var(--bg2); border: 1px solid transparent; transition: all 0.2s; }
+    .grocery-item:hover { border-color: var(--border); }
+    .grocery-item.checked { opacity: 0.5; }
+    .grocery-item.checked .g-name { text-decoration: line-through; }
+    .grocery-cb { width: 17px; height: 17px; accent-color: var(--accent); cursor: pointer; flex-shrink: 0; }
+    .g-name { font-size: 14px; font-weight: 500; flex: 1; }
+    .g-qty { font-size: 13px; color: var(--text2); margin-left: auto; }
+    .g-meal-badge { font-size: 11px; padding: 2px 7px; border-radius: 10px; }
+    .g-meal-badge.breakfast { background: rgba(251,146,60,0.15); color: var(--accent2); }
+    .g-meal-badge.lunch { background: rgba(74,222,128,0.15); color: var(--accent); }
+    .g-meal-badge.dinner { background: rgba(96,165,250,0.15); color: var(--accent3); }
+
+    /* ── Budget ── */
+    .budget-overview { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 16px; margin-bottom: 24px; }
+    .budget-stat { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; text-align: center; }
+    .budget-stat-value { font-family: 'Playfair Display', serif; font-size: 28px; font-weight: 700; }
+    .budget-stat-label { font-size: 12px; color: var(--text2); margin-top: 4px; text-transform: uppercase; letter-spacing: 0.06em; }
+    .budget-gauge { height: 20px; background: var(--bg3); border-radius: 10px; overflow: hidden; margin-bottom: 8px; }
+    .budget-gauge-fill { height: 100%; border-radius: 10px; transition: width 0.6s ease, background 0.3s; }
+    .gauge-ok { background: linear-gradient(90deg, var(--accent), #22c55e); }
+    .gauge-warn { background: linear-gradient(90deg, var(--yellow), var(--accent2)); }
+    .gauge-over { background: linear-gradient(90deg, var(--accent2), var(--red)); }
+    .budget-tips { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+    .budget-tip { display: flex; gap: 10px; padding: 12px 14px; background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius-sm); font-size: 14px; }
+    .budget-feasibility { font-size: 16px; font-weight: 600; margin-bottom: 8px; }
+    .feasibility-ok { color: var(--accent); }
+    .feasibility-warn { color: var(--yellow); }
+    .feasibility-over { color: var(--red); }
+
+    .sub-card { padding: 12px 14px; background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius-sm); margin-bottom: 8px; font-size: 14px; }
+    .sub-original { font-weight: 600; margin-bottom: 4px; }
+    .sub-options { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+    .sub-option { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; background: var(--bg3); border-radius: 6px; }
+    .sub-name { font-weight: 500; }
+    .sub-reason { font-size: 12px; color: var(--text2); }
+
+    /* ── Settings ── */
+    .settings-section { margin-bottom: 24px; }
+    .settings-section-title { font-size: 16px; font-weight: 700; margin-bottom: 14px; display: flex; align-items: center; gap: 8px; }
+    .key-field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+    .key-hint { font-size: 12px; color: var(--text2); }
+    .key-wrap { position: relative; }
+    .key-input { padding-right: 44px !important; }
+    .key-eye { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); background: none; border: none; color: var(--text2); font-size: 16px; cursor: pointer; padding: 4px; }
+
+    /* ── Loading ── */
+    .loading-overlay {
+      position: fixed; inset: 0;
+      background: rgba(13,17,23,0.8);
+      backdrop-filter: blur(6px);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      z-index: 200;
+      gap: 20px;
+    }
+    .loading-overlay.hidden { display: none; }
+    .spinner { width: 48px; height: 48px; border: 3px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .loading-msg { color: var(--text); font-size: 15px; }
+
+    /* ── Toast ── */
+    .toast {
+      position: fixed; bottom: 24px; right: 24px;
+      padding: 13px 20px;
+      border-radius: var(--radius-sm);
+      font-size: 14px; font-weight: 500;
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      transform: translateY(80px);
+      opacity: 0;
+      transition: all 0.3s ease;
+      z-index: 300;
+      max-width: 360px;
+    }
+    .toast.show { transform: translateY(0); opacity: 1; }
+    .toast.success { border-left: 4px solid var(--accent); }
+    .toast.error { border-left: 4px solid var(--red); }
+    .toast.warn { border-left: 4px solid var(--yellow); }
+
+    /* ── Empty state ── */
+    .empty-state { text-align: center; padding: 60px 24px; }
+    .empty-icon { font-size: 56px; margin-bottom: 16px; }
+    .empty-title { font-family: 'Playfair Display', serif; font-size: 22px; margin-bottom: 8px; }
+    .empty-desc { color: var(--text2); font-size: 15px; margin-bottom: 24px; }
+
+    /* ── Misc ── */
+    .section-title { font-family: 'Playfair Display', serif; font-size: 22px; font-weight: 700; margin-bottom: 20px; }
+    .hidden { display: none !important; }
+    .divider { border: none; border-top: 1px solid var(--border); margin: 20px 0; }
+    .plan-header-bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; flex-wrap: wrap; gap: 12px; }
+    .plan-stats { display: flex; gap: 10px; flex-wrap: wrap; }
+    .plan-stat-chip { font-size: 13px; padding: 5px 12px; border-radius: 20px; background: var(--bg2); border: 1px solid var(--border); }
+    .plan-stat-chip.ok { border-color: var(--accent); color: var(--accent); }
+    .plan-stat-chip.over { border-color: var(--yellow); color: var(--yellow); }
+
+    /* ── Responsive ── */
+    @media (max-width: 680px) {
+      .header { padding: 0 16px; }
+      .logo-text { font-size: 16px; }
+      .nav-tabs { display: none; }
+      .main { padding: 20px 16px; }
+      .planner-hero { padding: 20px; }
+      .meals-grid { grid-template-columns: 1fr; }
+    }
+
+    /* ── Print ── */
+    @media print {
+      .header, .nav-tabs, .icon-btn, .btn, button { display: none !important; }
+      .card { box-shadow: none; border: 1px solid #ccc; }
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+
+  <!-- Header -->
+  <header class="header" role="banner">
+    <div class="logo">
+      <span class="logo-icon" aria-hidden="true">🍳</span>
+      <span class="logo-text">CookMate AI</span>
+    </div>
+    <nav class="nav-tabs" role="tablist" aria-label="Main navigation">
+      <button class="nav-tab active" id="tab-planner" role="tab" aria-selected="true" aria-controls="view-planner" onclick="switchView('planner')">🗓️ Planner</button>
+      <button class="nav-tab" id="tab-grocery" role="tab" aria-selected="false" aria-controls="view-grocery" onclick="switchView('grocery')">🛒 Grocery</button>
+      <button class="nav-tab" id="tab-budget" role="tab" aria-selected="false" aria-controls="view-budget" onclick="switchView('budget')">💰 Budget</button>
+      <button class="nav-tab" id="tab-substitutions" role="tab" aria-selected="false" aria-controls="view-substitutions" onclick="switchView('substitutions')">🔄 Swaps</button>
+      <button class="nav-tab" id="tab-settings" role="tab" aria-selected="false" aria-controls="view-settings" onclick="switchView('settings')">⚙️ Settings</button>
+    </nav>
+    <div class="header-right">
+      <button class="icon-btn" id="theme-btn" onclick="toggleTheme()" aria-label="Toggle theme" title="Toggle dark/light mode">🌙</button>
+    </div>
+  </header>
+
+  <main class="main" id="main-content">
+
+    <!-- ── PLANNER VIEW ── -->
+    <div class="view active" id="view-planner" role="tabpanel" aria-labelledby="tab-planner">
+      <div class="planner-hero">
+        <h1 class="hero-title">✨ Your AI Meal Planner</h1>
+        <p class="hero-sub">Generate a personalized meal plan with grocery lists and budget tracking — powered by Google Gemini.</p>
+
+        <div class="form-grid">
+          <div class="form-group">
+            <label class="form-label" for="start-date">Start Date</label>
+            <input type="date" id="start-date" class="form-input" aria-required="true" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="end-date">End Date <small>(max 7 days)</small></label>
+            <input type="date" id="end-date" class="form-input" aria-required="true" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="servings">Servings</label>
+            <input type="number" id="servings" class="form-input" min="1" max="20" value="2" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="budget">Budget</label>
+            <div class="budget-row">
+              <select id="currency" class="form-select">
+                <option value="USD">$ USD</option>
+                <option value="EUR">€ EUR</option>
+                <option value="GBP">£ GBP</option>
+                <option value="INR">₹ INR</option>
+                <option value="AUD">A$ AUD</option>
+                <option value="CAD">C$ CAD</option>
+              </select>
+              <input type="number" id="budget" class="form-input" min="1" max="100000" value="100" placeholder="Total" />
+            </div>
+          </div>
+        </div>
+
+        <div class="form-group" style="margin-bottom:16px">
+          <label class="form-label">Diet Type</label>
+          <div class="chip-row" id="diet-chips" role="radiogroup" aria-label="Select diet type">
+            <span class="chip active" data-value="Omnivore" onclick="selectDiet(this)" role="radio" aria-checked="true" tabindex="0">🍗 Omnivore</span>
+            <span class="chip" data-value="Vegetarian" onclick="selectDiet(this)" role="radio" aria-checked="false" tabindex="-1">🥗 Vegetarian</span>
+            <span class="chip" data-value="Vegan" onclick="selectDiet(this)" role="radio" aria-checked="false" tabindex="-1">🌱 Vegan</span>
+            <span class="chip" data-value="Keto" onclick="selectDiet(this)" role="radio" aria-checked="false" tabindex="-1">🥩 Keto</span>
+            <span class="chip" data-value="Gluten-Free" onclick="selectDiet(this)" role="radio" aria-checked="false" tabindex="-1">🌾 Gluten-Free</span>
+            <span class="chip" data-value="Halal" onclick="selectDiet(this)" role="radio" aria-checked="false" tabindex="-1">☪️ Halal</span>
+          </div>
+        </div>
+
+        <div class="form-group" style="margin-bottom:16px">
+          <label class="form-label" for="context">Tell AI about your day (optional)</label>
+          <textarea id="context" class="form-input" rows="2" maxlength="500"
+            placeholder="e.g. 'Busy Monday with 2 kids, quick meals under 30 min, I already have rice and pasta at home'"></textarea>
+        </div>
+
+        <button class="btn btn-primary btn-lg" id="generate-btn" onclick="generatePlan()" aria-label="Generate meal plan with AI">
+          <span id="generate-btn-icon">✨</span>
+          <span id="generate-btn-text">Generate Meal Plan</span>
+        </button>
+      </div>
+
+      <!-- Plan Results -->
+      <div id="plan-results" class="hidden">
+        <div class="plan-header-bar">
+          <h2 class="section-title" style="margin-bottom:0">Your Meal Plan</h2>
+          <div class="plan-stats" id="plan-stats"></div>
+        </div>
+        <div class="day-tabs" id="day-tabs" role="tablist" aria-label="Days"></div>
+        <div id="day-panels"></div>
+      </div>
+    </div>
+
+    <!-- ── GROCERY VIEW ── -->
+    <div class="view hidden" id="view-grocery" role="tabpanel" aria-labelledby="tab-grocery">
+      <div id="grocery-content">
+        <div class="empty-state">
+          <div class="empty-icon">🛒</div>
+          <h2 class="empty-title">No grocery list yet</h2>
+          <p class="empty-desc">Generate a meal plan first — your grocery list will appear here.</p>
+          <button class="btn btn-primary" onclick="switchView('planner')">✨ Create Meal Plan</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── BUDGET VIEW ── -->
+    <div class="view hidden" id="view-budget" role="tabpanel" aria-labelledby="tab-budget">
+      <div id="budget-content">
+        <div class="empty-state">
+          <div class="empty-icon">💰</div>
+          <h2 class="empty-title">No budget data yet</h2>
+          <p class="empty-desc">Generate a meal plan to see your budget breakdown.</p>
+          <button class="btn btn-primary" onclick="switchView('planner')">✨ Create Meal Plan</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── SUBSTITUTIONS VIEW ── -->
+    <div class="view hidden" id="view-substitutions" role="tabpanel" aria-labelledby="tab-substitutions">
+      <div id="substitutions-content">
+        <div class="empty-state">
+          <div class="empty-icon">🔄</div>
+          <h2 class="empty-title">No substitutions yet</h2>
+          <p class="empty-desc">Substitution suggestions come from your generated meal plan.</p>
+          <button class="btn btn-primary" onclick="switchView('planner')">✨ Create Meal Plan</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── SETTINGS VIEW ── -->
+    <div class="view hidden" id="view-settings" role="tabpanel" aria-labelledby="tab-settings">
+      <h1 class="section-title">⚙️ Settings</h1>
+
+      <div class="card">
+        <div class="settings-section">
+          <div class="settings-section-title">🔑 API Keys <small style="font-size:12px;font-weight:400;color:var(--text2)">(stored only on your device)</small></div>
+          <div class="key-field">
+            <label class="form-label" for="gemini-key">Gemini API Key <span style="color:var(--red)">*required</span></label>
+            <div class="key-wrap">
+              <input type="password" id="gemini-key" class="form-input key-input" placeholder="AIza..." autocomplete="off" maxlength="200" />
+              <button class="key-eye" onclick="toggleKeyVis('gemini-key')" aria-label="Toggle key visibility">👁</button>
+            </div>
+            <span class="key-hint">Get free key at <a href="https://aistudio.google.com" target="_blank" rel="noopener noreferrer">aistudio.google.com</a></span>
+          </div>
+        </div>
+
+        <button class="btn btn-primary" onclick="saveSettings()" style="width:auto">💾 Save Settings</button>
+        <div id="settings-status" style="margin-top:10px;font-size:13px;"></div>
+      </div>
+
+      <div class="card" style="margin-top:16px">
+        <div class="settings-section-title">ℹ️ About</div>
+        <p style="font-size:14px;color:var(--text2);line-height:1.7">
+          CookMate AI uses <strong>Google Gemini 1.5 Flash</strong> to generate personalized meal plans.
+          Your API key is stored locally in your browser and is only sent to Google's official API.
+          No data is sent to any third-party server.
+        </p>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- Loading overlay -->
+<div class="loading-overlay hidden" id="loading-overlay" role="dialog" aria-modal="true" aria-label="Generating meal plan">
+  <div class="spinner" aria-hidden="true"></div>
+  <div class="loading-msg" id="loading-msg" aria-live="polite">Generating your plan...</div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast" role="alert" aria-live="polite"></div>
+
+<!-- Screen reader live region -->
+<div class="sr-only" id="sr-live" aria-live="polite" aria-atomic="true"></div>
+
+<script>
+'use strict';
+
+// ── State ──────────────────────────────────────────────────────────────────────
+let currentPlan = null;
+let selectedDiet = 'Omnivore';
+let checkedTodos = JSON.parse(localStorage.getItem('cm_todos') || '[]');
+let checkedGroceries = JSON.parse(localStorage.getItem('cm_groceries') || '[]');
+
+// ── Init ───────────────────────────────────────────────────────────────────────
+(function init() {
+  // Set default dates
+  const today = new Date();
+  const tomorrow = new Date(today);
+  tomorrow.setDate(today.getDate() + 2);
+  document.getElementById('start-date').value = fmtDate(today);
+  document.getElementById('end-date').value = fmtDate(tomorrow);
+
+  // Load saved Gemini key
+  const savedKey = localStorage.getItem('cm_gemini_key');
+  if (savedKey) document.getElementById('gemini-key').value = savedKey;
+
+  // Apply saved theme
+  const theme = localStorage.getItem('cm_theme') || 'dark';
+  document.documentElement.setAttribute('data-theme', theme);
+  document.getElementById('theme-btn').textContent = theme === 'dark' ? '☀️' : '🌙';
+
+  // Restore cached plan
+  const cached = localStorage.getItem('cm_plan');
+  if (cached) {
+    try {
+      currentPlan = JSON.parse(cached);
+      renderAllFromPlan(currentPlan);
+    } catch(e) { /* ignore stale cache */ }
+  }
+})();
+
+// ── Navigation ─────────────────────────────────────────────────────────────────
+function switchView(view) {
+  document.querySelectorAll('.view').forEach(v => v.classList.add('hidden'));
+  document.querySelectorAll('.nav-tab').forEach(t => { t.classList.remove('active'); t.setAttribute('aria-selected', 'false'); });
+  document.getElementById('view-' + view)?.classList.remove('hidden');
+  const tab = document.getElementById('tab-' + view);
+  tab?.classList.add('active');
+  tab?.setAttribute('aria-selected', 'true');
+}
+
+// ── Theme ──────────────────────────────────────────────────────────────────────
+function toggleTheme() {
+  const html = document.documentElement;
+  const current = html.getAttribute('data-theme');
+  const next = current === 'dark' ? 'light' : 'dark';
+  html.setAttribute('data-theme', next);
+  document.getElementById('theme-btn').textContent = next === 'dark' ? '☀️' : '🌙';
+  localStorage.setItem('cm_theme', next);
+}
+
+// ── Diet Selection ─────────────────────────────────────────────────────────────
+function selectDiet(el) {
+  document.querySelectorAll('#diet-chips .chip').forEach(c => {
+    c.classList.remove('active');
+    c.setAttribute('aria-checked', 'false');
+    c.setAttribute('tabindex', '-1');
+  });
+  el.classList.add('active');
+  el.setAttribute('aria-checked', 'true');
+  el.setAttribute('tabindex', '0');
+  selectedDiet = el.dataset.value;
+}
+
+// ── Settings ───────────────────────────────────────────────────────────────────
+function saveSettings() {
+  const key = document.getElementById('gemini-key').value.trim();
+  if (!key) { showToast('Please enter your Gemini API key.', 'error'); return; }
+  localStorage.setItem('cm_gemini_key', key);
+  const status = document.getElementById('settings-status');
+  status.textContent = '✅ Settings saved! Keys stored securely on your device.';
+  status.style.color = 'var(--accent)';
+  showToast('Settings saved!', 'success');
+  setTimeout(() => { status.textContent = ''; }, 4000);
+}
+
+function toggleKeyVis(id) {
+  const inp = document.getElementById(id);
+  inp.type = inp.type === 'password' ? 'text' : 'password';
+}
+
+// ── Generation ─────────────────────────────────────────────────────────────────
+async function generatePlan() {
+  const apiKey = localStorage.getItem('cm_gemini_key');
+  if (!apiKey) {
+    showToast('⚠️ Add your Gemini API key in Settings first!', 'warn');
+    switchView('settings');
+    return;
+  }
+
+  const startDate = document.getElementById('start-date').value;
+  const endDate = document.getElementById('end-date').value;
+  const servings = parseInt(document.getElementById('servings').value) || 2;
+  const budget = parseFloat(document.getElementById('budget').value) || 100;
+  const currency = document.getElementById('currency').value;
+  const context = document.getElementById('context').value.trim().slice(0, 500);
+
+  if (!startDate || !endDate) { showToast('Please select start and end dates.', 'error'); return; }
+
+  const start = new Date(startDate), end = new Date(endDate);
+  const numDays = Math.round((end - start) / 86400000) + 1;
+  if (numDays < 1 || numDays > 7) { showToast('Date range must be 1–7 days.', 'error'); return; }
+
+  showLoading('Building your personalized prompt...');
+
+  const prompt = `You are an expert nutritionist and meal planner. Generate a structured meal plan as ONLY valid JSON (no markdown, no extra text).
+
+Preferences:
+- Days: ${startDate} to ${endDate} (${numDays} days)
+- Servings: ${servings}
+- Diet: ${selectedDiet}
+- Budget: ${budget} ${currency} total
+${context ? `- Context: ${context}` : ''}
+
+Return this exact JSON structure:
+{
+  "plan": [
+    {
+      "date": "YYYY-MM-DD",
+      "day": "Monday",
+      "meals": {
+        "breakfast": {
+          "name": "string", "emoji": "🥣", "description": "string",
+          "cookingTime": 15, "difficulty": "Easy",
+          "todos": ["step 1", "step 2", "step 3"],
+          "ingredients": [{"name":"string","qty":"string","category":"Produce"}],
+          "estimatedCost": 5.00,
+          "nutrition": {"calories":400,"protein":15,"carbs":45,"fat":12},
+          "substitutions": [{"original":"string","substitute":"string","reason":"cheaper"}]
+        },
+        "lunch": { "name":"","emoji":"","description":"","cookingTime":20,"difficulty":"Easy","todos":[],"ingredients":[],"estimatedCost":0,"nutrition":{"calories":0,"protein":0,"carbs":0,"fat":0},"substitutions":[] },
+        "dinner": { "name":"","emoji":"","description":"","cookingTime":30,"difficulty":"Medium","todos":[],"ingredients":[],"estimatedCost":0,"nutrition":{"calories":0,"protein":0,"carbs":0,"fat":0},"substitutions":[] }
+      }
+    }
+  ],
+  "totalEstimatedCost": 0,
+  "budgetFeasibility": "within_budget",
+  "budgetMessage": "string",
+  "budgetTips": ["tip 1","tip 2"]
+}
+
+Generate for ${numDays} day(s) with variety. Make meals practical and delicious.`;
+
+  try {
+    updateLoading('Contacting Google Gemini AI... ✨');
+    const resp = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { temperature: 0.7, topP: 0.95, maxOutputTokens: 8192, responseMimeType: 'application/json' }
+        })
+      }
+    );
+
+    if (resp.status === 400) throw new Error('Invalid request. Check your API key.');
+    if (resp.status === 429) throw new Error('Rate limited. Please wait a moment and try again.');
+    if (!resp.ok) throw new Error(`API error (${resp.status}).`);
+
+    updateLoading('Parsing your meal plan...');
+    const data = await resp.json();
+    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+    if (!rawText) throw new Error('Empty response from Gemini.');
+
+    let plan;
+    try { plan = JSON.parse(rawText.replace(/^```json\s*/i,'').replace(/\s*```$/,'').trim()); }
+    catch(e) { throw new Error('Could not parse AI response. Please try again.'); }
+
+    if (!plan?.plan?.length) throw new Error('Invalid plan structure returned.');
+
+    plan._budget = budget;
+    plan._currency = currency;
+    plan._servings = servings;
+
+    currentPlan = plan;
+    localStorage.setItem('cm_plan', JSON.stringify(plan));
+
+    renderAllFromPlan(plan);
+    showToast('✅ Meal plan generated!', 'success');
+    srAnnounce(`Meal plan generated for ${numDays} days.`);
+
+  } catch (err) {
+    showToast('❌ ' + err.message, 'error');
+    srAnnounce('Error: ' + err.message);
+  } finally {
+    hideLoading();
+  }
+}
+
+// ── Render Everything ──────────────────────────────────────────────────────────
+function renderAllFromPlan(plan) {
+  renderPlannerResults(plan);
+  renderGroceryView(plan);
+  renderBudgetView(plan);
+  renderSubstitutionsView(plan);
+  document.getElementById('plan-results').classList.remove('hidden');
+}
+
+// ── Planner Results ────────────────────────────────────────────────────────────
+function renderPlannerResults(plan) {
+  const currency = plan._currency || 'USD';
+  const budget = plan._budget || 0;
+
+  // Stats bar
+  const stats = document.getElementById('plan-stats');
+  const isOk = plan.budgetFeasibility === 'within_budget';
+  stats.innerHTML = `
+    <span class="plan-stat-chip">${plan.plan.length} Day${plan.plan.length>1?'s':''}</span>
+    <span class="plan-stat-chip ${isOk?'ok':'over'}">${isOk?'✅':'⚠️'} ${esc(plan.budgetMessage||'')}</span>
+    <span class="plan-stat-chip">Est. ${currSymbol(currency)}${(plan.totalEstimatedCost||0).toFixed(0)}</span>
+  `;
+
+  // Day tabs
+  const tabsEl = document.getElementById('day-tabs');
+  tabsEl.innerHTML = plan.plan.map((day, i) => `
+    <button class="day-tab ${i===0?'active':''}" onclick="switchDay(${i})" id="day-tab-${i}"
+      role="tab" aria-selected="${i===0}" aria-controls="day-panel-${i}">
+      ${esc(day.day)}<br><small style="font-size:11px;opacity:0.7">${fmtDateDisplay(day.date)}</small>
+    </button>
+  `).join('');
+
+  // Day panels
+  const panelsEl = document.getElementById('day-panels');
+  panelsEl.innerHTML = plan.plan.map((day, i) => `
+    <div id="day-panel-${i}" role="tabpanel" aria-labelledby="day-tab-${i}" ${i!==0?'style="display:none"':''}>
+      <div class="meals-grid">
+        ${renderMealCard(day, 'breakfast')}
+        ${renderMealCard(day, 'lunch')}
+        ${renderMealCard(day, 'dinner')}
+      </div>
+    </div>
+  `).join('');
+}
+
+function switchDay(idx) {
+  document.querySelectorAll('.day-tab').forEach((t,i) => {
+    t.classList.toggle('active', i===idx);
+    t.setAttribute('aria-selected', String(i===idx));
+  });
+  document.querySelectorAll('[id^="day-panel-"]').forEach((p,i) => {
+    p.style.display = i===idx ? '' : 'none';
+  });
+}
+
+function renderMealCard(day, mealType) {
+  const meal = day.meals?.[mealType];
+  if (!meal?.name) return '';
+  const BADGES = { breakfast:'badge-breakfast', lunch:'badge-lunch', dinner:'badge-dinner' };
+  const LABELS = { breakfast:'🌅 Breakfast', lunch:'☀️ Lunch', dinner:'🌙 Dinner' };
+
+  return `
+    <article class="meal-card" aria-label="${mealType} on ${esc(day.day)}">
+      <div class="meal-card-head">
+        <span class="meal-type-badge ${BADGES[mealType]}">${LABELS[mealType]}</span>
+        <div class="meal-meta">
+          <span title="Cooking time">⏱️ ${meal.cookingTime||0} min</span>
+          <span title="Difficulty">📊 ${esc(meal.difficulty||'Medium')}</span>
+        </div>
+      </div>
+      <div class="meal-card-body">
+        <div class="meal-emoji-name">
+          <span class="meal-emoji" aria-hidden="true">${meal.emoji||'🍽️'}</span>
+          <div>
+            <div class="meal-name">${esc(meal.name)}</div>
+            <div class="meal-desc">${esc(meal.description||'')}</div>
+          </div>
+        </div>
+        ${meal.nutrition ? `
+          <div class="meal-nutrition">
+            <span class="nutri-pill">🔥 ${meal.nutrition.calories} cal</span>
+            <span class="nutri-pill">P ${meal.nutrition.protein}g</span>
+            <span class="nutri-pill">C ${meal.nutrition.carbs}g</span>
+            <span class="nutri-pill">F ${meal.nutrition.fat}g</span>
+          </div>
+        ` : ''}
+        <div class="todos-section">
+          <div class="todos-title">👨‍🍳 Cooking Steps</div>
+          <ol class="todo-list" aria-label="Steps for ${esc(meal.name)}">
+            ${(meal.todos||[]).map((todo,idx) => {
+              const id = `t-${day.date}-${mealType}-${idx}`;
+              const done = checkedTodos.includes(id);
+              return `
+                <li class="todo-item ${done?'done':''}" id="li-${id}">
+                  <input type="checkbox" class="todo-cb" id="${id}" data-id="${id}" ${done?'checked':''} onchange="toggleTodo(this)" aria-label="Step ${idx+1}: ${esc(todo)}">
+                  <label class="todo-text" for="${id}">${esc(todo)}</label>
+                </li>`;
+            }).join('')}
+          </ol>
+          <div class="progress-bar" aria-hidden="true">
+            <div class="progress-fill" id="prog-${day.date}-${mealType}"
+              style="width:${calcProgress(meal.todos||[], day.date, mealType)}%"></div>
+          </div>
+        </div>
+      </div>
+    </article>
+  `;
+}
+
+function toggleTodo(cb) {
+  const id = cb.getAttribute('data-id');
+  if (cb.checked) { if (!checkedTodos.includes(id)) checkedTodos.push(id); }
+  else { checkedTodos = checkedTodos.filter(x => x !== id); }
+  localStorage.setItem('cm_todos', JSON.stringify(checkedTodos));
+  cb.closest('.todo-item').classList.toggle('done', cb.checked);
+
+  // Update progress bar
+  const parts = id.split('-');
+  const date = parts[1], mealType = parts[2];
+  if (currentPlan) {
+    const day = currentPlan.plan.find(d => d.date === date);
+    const meal = day?.meals?.[mealType];
+    if (meal) {
+      const bar = document.getElementById(`prog-${date}-${mealType}`);
+      if (bar) bar.style.width = calcProgress(meal.todos||[], date, mealType) + '%';
+    }
+  }
+}
+
+function calcProgress(todos, date, mealType) {
+  if (!todos.length) return 0;
+  const done = todos.filter((_,i) => checkedTodos.includes(`t-${date}-${mealType}-${i}`)).length;
+  return Math.round((done/todos.length)*100);
+}
+
+// ── Grocery View ───────────────────────────────────────────────────────────────
+function renderGroceryView(plan) {
+  // Aggregate ingredients by category
+  const cats = {};
+  plan.plan.forEach(day => {
+    ['breakfast','lunch','dinner'].forEach(mealType => {
+      const meal = day.meals?.[mealType];
+      (meal?.ingredients||[]).forEach(ing => {
+        const cat = ing.category || 'Other';
+        if (!cats[cat]) cats[cat] = {};
+        const key = ing.name.toLowerCase().trim();
+        if (!cats[cat][key]) cats[cat][key] = { name: ing.name, qtys: [], meals: [] };
+        cats[cat][key].qtys.push(ing.qty);
+        if (!cats[cat][key].meals.includes(mealType)) cats[cat][key].meals.push(mealType);
+      });
+    });
+  });
+
+  const CAT_ICONS = { Produce:'🥦','Meat & Seafood':'🥩','Dairy & Eggs':'🥛',Bakery:'🍞',Pantry:'🫙',Frozen:'🧊','Spices & Herbs':'🌿',Other:'📦' };
+  const allItems = Object.values(cats).flatMap(c => Object.values(c));
+  const total = allItems.length;
+
+  let html = `
+    <div class="grocery-header">
+      <h1 class="section-title" style="margin:0">🛒 Grocery List</h1>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <span class="grocery-progress" id="grocery-progress-text">${checkedGroceries.length} / ${total} checked</span>
+        <button class="btn btn-ghost btn-sm" onclick="printGrocery()">🖨️ Print</button>
+        <button class="btn btn-ghost btn-sm" onclick="shareGrocery()">📤 Share</button>
+        <button class="btn btn-ghost btn-sm" onclick="uncheckAllGrocery()">↩️ Reset</button>
+      </div>
+    </div>
+    <div class="progress-bar" style="margin-bottom:20px" aria-hidden="true">
+      <div class="progress-fill" id="grocery-overall-bar" style="width:${total?Math.round((checkedGroceries.length/total)*100):0}%"></div>
+    </div>
+  `;
+
+  const ORDER = ['Produce','Meat & Seafood','Dairy & Eggs','Bakery','Pantry','Spices & Herbs','Frozen','Beverages','Other'];
+  ORDER.filter(cat => cats[cat]).forEach(cat => {
+    const items = Object.values(cats[cat]);
+    html += `<div class="cat-section"><div class="cat-title">${CAT_ICONS[cat]||'📦'} ${esc(cat)}</div><div class="grocery-items-list">`;
+    items.forEach(item => {
+      const gid = 'g-' + item.name.toLowerCase().replace(/[^a-z0-9]/g,'-');
+      const isChecked = checkedGroceries.includes(gid);
+      const qtyStr = [...new Set(item.qtys)].join(' + ');
+      html += `
+        <div class="grocery-item ${isChecked?'checked':''}" id="gi-${gid}">
+          <input type="checkbox" class="grocery-cb" id="${gid}" data-gid="${gid}" ${isChecked?'checked':''} onchange="toggleGrocery(this,${total})" aria-label="${esc(item.name)}">
+          <label class="g-name" for="${gid}">${esc(item.name)}</label>
+          <span class="g-qty">${esc(qtyStr)}</span>
+          <div style="display:flex;gap:4px">
+            ${item.meals.map(m=>`<span class="g-meal-badge ${m}">${m.charAt(0).toUpperCase()+m.slice(1)}</span>`).join('')}
+          </div>
+        </div>`;
+    });
+    html += '</div></div>';
+  });
+
+  document.getElementById('grocery-content').innerHTML = html;
+  window._groceryPlan = plan; // for print
+}
+
+function toggleGrocery(cb, total) {
+  const gid = cb.getAttribute('data-gid');
+  if (cb.checked) { if (!checkedGroceries.includes(gid)) checkedGroceries.push(gid); }
+  else { checkedGroceries = checkedGroceries.filter(x => x !== gid); }
+  localStorage.setItem('cm_groceries', JSON.stringify(checkedGroceries));
+  document.getElementById('gi-' + gid)?.classList.toggle('checked', cb.checked);
+  const pct = total ? Math.round((checkedGroceries.length/total)*100) : 0;
+  const bar = document.getElementById('grocery-overall-bar');
+  if (bar) bar.style.width = pct + '%';
+  const txt = document.getElementById('grocery-progress-text');
+  if (txt) txt.textContent = `${checkedGroceries.length} / ${total} checked`;
+}
+
+function uncheckAllGrocery() {
+  checkedGroceries = [];
+  localStorage.setItem('cm_groceries', '[]');
+  if (currentPlan) renderGroceryView(currentPlan);
+}
+
+function printGrocery() {
+  window.print();
+}
+
+async function shareGrocery() {
+  if (!currentPlan) return;
+  let text = '🛒 Grocery List (CookMate AI)\n\n';
+  currentPlan.plan.forEach(day => {
+    ['breakfast','lunch','dinner'].forEach(m => {
+      const meal = day.meals?.[m];
+      (meal?.ingredients||[]).forEach(ing => {
+        text += `• ${ing.name} – ${ing.qty}\n`;
+      });
+    });
+  });
+  if (navigator.share) {
+    try { await navigator.share({ title: 'My Grocery List', text: text.trim() }); return; }
+    catch(e) { /* fall through */ }
+  }
+  navigator.clipboard.writeText(text.trim()).then(() => showToast('📋 Copied to clipboard!', 'success'));
+}
+
+// ── Budget View ────────────────────────────────────────────────────────────────
+function renderBudgetView(plan) {
+  const currency = plan._currency || 'USD';
+  const budget = plan._budget || 100;
+  const total = plan.totalEstimatedCost || 0;
+  const sym = currSymbol(currency);
+  const pct = Math.min(Math.round((total / budget) * 100), 120);
+  const isOk = plan.budgetFeasibility === 'within_budget';
+  const isOver = pct > 100;
+  const gaugeClass = pct <= 80 ? 'gauge-ok' : pct <= 100 ? 'gauge-warn' : 'gauge-over';
+  const feasClass = isOk ? 'feasibility-ok' : pct <= 110 ? 'feasibility-warn' : 'feasibility-over';
+
+  let html = `
+    <h1 class="section-title">💰 Budget Overview</h1>
+    <div class="budget-overview">
+      <div class="budget-stat">
+        <div class="budget-stat-value" style="color:var(--accent)">${sym}${budget.toFixed(0)}</div>
+        <div class="budget-stat-label">Your Budget</div>
+      </div>
+      <div class="budget-stat">
+        <div class="budget-stat-value" style="color:${isOver?'var(--red)':'var(--text)'}">${sym}${total.toFixed(2)}</div>
+        <div class="budget-stat-label">Estimated Cost</div>
+      </div>
+      <div class="budget-stat">
+        <div class="budget-stat-value" style="color:${isOver?'var(--red)':'var(--accent)'}">${isOver?'-':'+'} ${sym}${Math.abs(budget-total).toFixed(2)}</div>
+        <div class="budget-stat-label">${isOver?'Over Budget':'Savings'}</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="budget-feasibility ${feasClass}">${isOk?'✅':'⚠️'} ${esc(plan.budgetMessage||'')}</div>
+      <div class="budget-gauge"><div class="budget-gauge-fill ${gaugeClass}" style="width:${Math.min(pct,100)}%"></div></div>
+      <div style="display:flex;justify-content:space-between;font-size:13px;color:var(--text2);margin-bottom:20px">
+        <span>0</span><span style="font-weight:600;color:${isOver?'var(--red)':'var(--text)'}">${pct}% of budget</span><span>${sym}${budget}</span>
+      </div>
+
+      ${plan.budgetTips?.length ? `
+        <div class="todos-title" style="margin-bottom:10px">💡 Budget Tips</div>
+        <ul class="budget-tips">
+          ${plan.budgetTips.map(tip => `<li class="budget-tip"><span aria-hidden="true">💡</span><span>${esc(tip)}</span></li>`).join('')}
+        </ul>
+      ` : ''}
+    </div>
+
+    <!-- Per-day breakdown -->
+    <div class="card" style="margin-top:16px">
+      <div class="todos-title" style="margin-bottom:14px">Per-Day Cost Breakdown</div>
+      ${plan.plan.map(day => {
+        const dayCost = ['breakfast','lunch','dinner'].reduce((s,m) => s + (day.meals?.[m]?.estimatedCost||0), 0);
+        const dayPct = budget/plan.plan.length > 0 ? Math.min((dayCost/(budget/plan.plan.length))*100, 100) : 0;
+        return `
+          <div style="margin-bottom:14px">
+            <div style="display:flex;justify-content:space-between;font-size:14px;margin-bottom:4px">
+              <span style="font-weight:600">${esc(day.day)}</span><span>${sym}${dayCost.toFixed(2)}</span>
+            </div>
+            <div class="progress-bar" aria-hidden="true">
+              <div class="progress-fill" style="width:${dayPct}%"></div>
+            </div>
+          </div>`;
+      }).join('')}
+    </div>
+  `;
+
+  document.getElementById('budget-content').innerHTML = html;
+}
+
+// ── Substitutions View ─────────────────────────────────────────────────────────
+function renderSubstitutionsView(plan) {
+  let html = `<h1 class="section-title">🔄 Smart Substitutions</h1>
+    <p style="color:var(--text2);font-size:14px;margin-bottom:20px">Budget-saving and dietary alternatives suggested by AI for your meal plan.</p>`;
+
+  let hasAny = false;
+  plan.plan.forEach(day => {
+    ['breakfast','lunch','dinner'].forEach(mealType => {
+      const meal = day.meals?.[mealType];
+      const subs = meal?.substitutions?.filter(s => s.original && s.substitute);
+      if (!subs?.length) return;
+      hasAny = true;
+      html += `
+        <div class="sub-card">
+          <div class="sub-original">${meal.emoji||'🍽️'} ${esc(meal.name)} <span style="font-size:12px;color:var(--text2)">(${esc(day.day)} ${mealType})</span></div>
+          <div class="sub-options">
+            ${subs.map(s => `
+              <div class="sub-option">
+                <div>
+                  <div class="sub-name">🔁 <strong>${esc(s.original)}</strong> → <strong>${esc(s.substitute)}</strong></div>
+                  <div class="sub-reason">${esc(s.reason||'')}</div>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>`;
+    });
+  });
+
+  if (!hasAny) {
+    html += `<div class="card"><p style="color:var(--text2);text-align:center;padding:20px">No substitutions suggested for this meal plan.</p></div>`;
+  }
+
+  document.getElementById('substitutions-content').innerHTML = html;
+}
+
+// ── Loading ────────────────────────────────────────────────────────────────────
+function showLoading(msg) {
+  document.getElementById('loading-overlay').classList.remove('hidden');
+  document.getElementById('loading-msg').textContent = msg;
+  document.getElementById('generate-btn').disabled = true;
+  document.getElementById('generate-btn-text').textContent = 'Generating...';
+}
+function updateLoading(msg) { document.getElementById('loading-msg').textContent = msg; }
+function hideLoading() {
+  document.getElementById('loading-overlay').classList.add('hidden');
+  document.getElementById('generate-btn').disabled = false;
+  document.getElementById('generate-btn-icon').textContent = '✨';
+  document.getElementById('generate-btn-text').textContent = 'Generate Meal Plan';
+}
+
+// ── Toast ──────────────────────────────────────────────────────────────────────
+let _toastTimer;
+function showToast(msg, type='success') {
+  const t = document.getElementById('toast');
+  clearTimeout(_toastTimer);
+  t.textContent = msg;
+  t.className = `toast ${type} show`;
+  _toastTimer = setTimeout(() => t.classList.remove('show'), 4000);
+}
+
+// ── SR Announce ────────────────────────────────────────────────────────────────
+function srAnnounce(msg) {
+  const el = document.getElementById('sr-live');
+  el.textContent = '';
+  requestAnimationFrame(() => { el.textContent = msg; });
+}
+
+// ── Helpers ────────────────────────────────────────────────────────────────────
+function fmtDate(d) { return d.toISOString().split('T')[0]; }
+function fmtDateDisplay(s) { try { return new Date(s+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric'}); } catch { return s; } }
+function currSymbol(c) { const m={USD:'$',EUR:'€',GBP:'£',INR:'₹',AUD:'A$',CAD:'C$'}; return m[c]||c+' '; }
+function esc(str) {
+  if (typeof str !== 'string') return '';
+  return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#039;');
+}
+</script>
+</body>
+</html>

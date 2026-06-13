@@ -1,0 +1,27 @@
+{
+  "name": "CookMate AI – Smart Meal Planner",
+  "short_name": "CookMate AI",
+  "description": "AI-powered meal planning with grocery lists, budget tracking, and smart substitutions",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0D1117",
+  "theme_color": "#4ADE80",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable any"
+    }
+  ],
+  "categories": ["food", "lifestyle", "productivity"],
+  "screenshots": [],
+  "lang": "en"
+}
